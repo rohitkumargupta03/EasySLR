@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  email              String              @unique
+  name               String?
+  password           String?
+  orgMemberships     OrgMembership[]
+  projectMemberships ProjectMembership[]
+  reviews            ArticleReview[]
+  createdAt          DateTime            @default(now())
+}
+
+model Organization {
+  id          String          @id @default(cuid())
+  name        String
+  memberships OrgMembership[]
+  projects    Project[]
+  createdAt   DateTime        @default(now())
+}
+
+model OrgMembership {
+  id     String       @id @default(cuid())
+  userId String
+  orgId  String
+  role   String       @default("MEMBER") // OWNER or MEMBER
+  user   User         @relation(fields: [userId], references: [id])
+  org    Organization @relation(fields: [orgId], references: [id])
+
+  @@unique([userId, orgId])
+}
+
+model Project {
+  id            String              @id @default(cuid())
+  name          String
+  orgId         String
+  org           Organization        @relation(fields: [orgId], references: [id])
+  memberships   ProjectMembership[]
+  articles      Article[]
+  importBatches ImportBatch[]
+  createdAt     DateTime            @default(now())
+}
+
+model ProjectMembership {
+  id        String  @id @default(cuid())
+  userId    String
+  projectId String
+  role      String  @default("REVIEWER") // OWNER or REVIEWER
+  user      User    @relation(fields: [userId], references: [id])
+  project   Project @relation(fields: [projectId], references: [id])
+
+  @@unique([userId, projectId])
+}
+
+model ImportBatch {
+  id            String    @id @default(cuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id])
+  fileName      String
+  totalRows     Int
+  validRows     Int
+  invalidRows   Int
+  duplicateRows Int
+  createdAt     DateTime  @default(now())
+  articles      Article[]
+}
+
+model Article {
+  id              String         @id @default(cuid())
+  projectId       String
+  project         Project        @relation(fields: [projectId], references: [id])
+  importBatchId   String?
+  importBatch     ImportBatch?   @relation(fields: [importBatchId], references: [id])
+  pmid            String?
+  title           String
+  authors         String?
+  citation        String?
+  firstAuthor     String?
+  journal         String?
+  publicationYear Int?
+  createDate      DateTime?
+  pmcid           String?
+  nihmsId         String?
+  doi             String?
+  review          ArticleReview?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([projectId, doi])
+  @@index([projectId])
+}
+
+model ArticleReview {
+  id         String   @id @default(cuid())
+  articleId  String   @unique
+  article    Article  @relation(fields: [articleId], references: [id])
+  status     String   @default("UNREVIEWED") // UNREVIEWED, INCLUDE, EXCLUDE, MAYBE
+  notes      String?
+  reviewerId String?
+  reviewer   User?    @relation(fields: [reviewerId], references: [id])
+  updatedAt  DateTime @updatedAt
+}
